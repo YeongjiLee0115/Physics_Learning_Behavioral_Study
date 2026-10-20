@@ -1,0 +1,71 @@
+---
+title: "Mixed-Effects Logistic Regression: Centrality Predicting Recall"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(lme4)
+library(broom.mixed)   # tidy output + odds ratios (optional)
+library(here)
+```
+
+## Data
+
+Long format: one row per participant × unit (7,124 rows = 52 × 137).
+Columns: `subject`, `unit`, `recall` (0/1), `semantic_centrality` (z),
+`conceptual_centrality` (z). Built by the Python step
+(`long_recall_centrality.csv`).
+
+```{r load}
+here::i_am("code/06_mixed_logistic_recall.Rmd")
+long <- read.csv(here("data", "processed", "long_recall_centrality.csv"))
+long$subject <- factor(long$subject)
+long$unit    <- factor(long$unit)
+
+str(long)
+cat("recall rate:", round(mean(long$recall), 3), "\n")
+# predictors are already z-scored; correlation between them:
+cat("cor(semantic, conceptual) =",
+    round(cor(long$semantic_centrality, long$conceptual_centrality), 3), "\n")
+```
+
+## Mixed-effects logistic regression
+
+`recall ~ semantic_centrality + conceptual_centrality + (1 | subject)`
+
+- **DV:** recall (1/0), so this is a logistic (binomial) mixed model.
+- **Fixed effects:** semantic and conceptual centrality, entered together so each
+  coefficient is the effect of that centrality **controlling for the other**.
+- **Random effect:** `(1 | subject)` — each participant has their own baseline
+  recall tendency (some recall more overall). Recall varies within subject, so
+  this term is well-identified.
+
+```{r model}
+# Full model matching their random-effects structure: crossed subject + unit
+m_full <- glmer(recall ~ semantic_centrality + conceptual_centrality +
+                   (1 | subject) + (1 | unit),
+                 data = long, family = binomial,
+                 control = glmerControl(optimizer = "bobyqa",
+                                        optCtrl = list(maxfun = 2e5)))
+
+# LRT for each fixed effect: full model vs. null model dropping that term
+drop1(m_full, test = "Chisq")
+
+# Equivalent manual version (in case you want the individual nested comparisons explicit):
+m_no_semantic <- glmer(recall ~ conceptual_centrality +
+                          (1 | subject) + (1 | unit),
+                        data = long, family = binomial,
+                        control = glmerControl(optimizer = "bobyqa",
+                                               optCtrl = list(maxfun = 2e5)))
+anova(m_no_semantic, m_full)   # gives χ²(1) for semantic_centrality
+
+m_no_conceptual <- glmer(recall ~ semantic_centrality +
+                            (1 | subject) + (1 | unit),
+                          data = long, family = binomial,
+                          control = glmerControl(optimizer = "bobyqa",
+                                                 optCtrl = list(maxfun = 2e5)))
+anova(m_no_conceptual, m_full) # gives χ²(1) for conceptual_centrality
+
+summary(m_full)
+```

@@ -1,0 +1,21 @@
+name: physics-learning
+channels:
+  - conda-forge
+dependencies:
+  - python=3.9.7
+  - pip
+  - pip:
+      - numpy==1.26.4
+      - pandas==1.4.1
+      - scipy==1.11.0
+      - matplotlib==3.6.2
+      - seaborn==0.11.2
+      - statsmodels==0.13.5
+      - openpyxl==3.0.9
+      - krippendorff==0.8.1
+      - sentence-transformers==2.2.2
+      - torch==2.0.1
+      - transformers==4.25.1
+      - huggingface-hub==0.23.3
+      - ipykernel==6.4.1
+      - jupyter

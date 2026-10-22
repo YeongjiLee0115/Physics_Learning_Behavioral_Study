@@ -30,7 +30,7 @@ Run the notebooks in this order. Each reads its inputs from the working director
 | `lecture.csv` | Lecture transcript, one sentence per row (138 sentences). |
 | `recall_text_52.csv` | Free-recall essays, one column per participant (52 columns), one sentence per row. |
 | `quiz_pre_post.csv` | Knowledge-test score (6 items) before and after the lecture; long format with `id` and `time`. |
-| `essay_rating_results.xlsx` | Essay ratings. Rater 1: `Total score` row of tab *Yeongji*. Rater 2: `Total Score` row of tab *Jason*. |
+| `essay_rating_results.xlsx` | Essay ratings. Rater 1: `Total score` row of tab *YL*. Rater 2: `Total Score` row of tab *JL*. |
 | `concept_matrix_YL.csv`, `concept_matrix_JS.csv` | Two raters' concept labels for each of the 137 units (1 = concept present). Only the 11 concepts in Supp. Table 3 are used; the other 7 columns are dropped in the code. |
 | `/ssvs_results/SSVS_results.csv` | Reported SSVS output: marginal inclusion probability (MIP) and coefficients per unit. |
 

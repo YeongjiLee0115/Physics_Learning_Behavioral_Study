@@ -1,292 +1,92 @@
 ---
 title: "SSVS"
 author: "Yeongji Lee"
-date: "2023-08-01"
 output: html_document
 ---
+1. The SSVS analysis was performed with the following parameters of...
+inclusion probability = 0.66
+runs = 50000
+burn = 10000
+seed = 1234
 
-"bvartools" package implements functions for Bayesian inference of linear vector autoregressive (VAR) models. VAR model has been used for characterizing multivariate time series data and for macroeconomic forecasting. However, without restrictions on the regression coefficients and the covariance matrix, it can result in "over-parameterization."
-This package has built-in ssvs function which employs SSVS as proposed by George et al. (2008) to produce a draw of prior covariance matrix and corresponding inclusion parameters for the VAR model.The basic idea of SSVS is to assign commonly used prior variances to parameters, which should be included in a model, and prior varainces close to zero to irrelevant parameters. By that, relevant parameters are estimated in the usual way, while posterior draws of irrelevant variables are close to zero so that they have no significant effect on forecast and impulse responses.
+```{r, echo=FALSE}
 
-
-With this package, the posterior draws can be collected in a bvar object. It's summary method provide summary of VAR model. It also provides forecasts, and forecast error variance.
-
-draw_a : estimate
-draw_sigma : standard deviation
-draw_lambda : inclusion probability
-
-"ssvs" package implements functions for stochastic search variable selection by George & McCulloch (1993) for binary and continuous outcomes and visualize the results. Its function, launch() allows the interactive analysis tool that let the users perform SSVS in a browser.
-
-
-<side note>
-Vector Autogressive (VAR) model
-VAR models have been widely used for characterizing multivariate time series data and for macroeconomic forecasting.
-AR: forecast a series based on the past values-called lags
-MA: forecast a series based on the past errors-called error lags
-
-When estimating one target variable, ARMA models are more common than AR models.
-When estimating multiple target variables, VAR models are more common than VARMA models. (computing power)
-
-
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
-
-dim(data$data$Y)
-
-View(data$data$Z)
-View(data$data$Y)
-View(x)
-```
-
-## R Markdown
-
-This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
-
-When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
-
-```{r cars}
-library(bvartools)
-
-# Load and transform data
-data("e1")
-e1 <- diff(log(e1))
-
-# Generate VAR
-data <- gen_var(e1, p = 4, deterministic = "const")
-
-# Get data matrices
-y <- data$data$Y[1:71 ,]
-x <- data$data$Z[1:71, ]
-
-a_mu_prior
-```
-
-## Including Plots
-
-You can also embed plots, for example:
-
-```{r pressure, echo=FALSE}
-# Reset random number generator for reproducibility
-set.seed(1234567)
-
-y<-t(y)
-x<-t(x)
-
-t <- ncol(y) # Number of observations
-k <- nrow(y) # Number of endogenous variables
-m <- k * nrow(x) # Number of estimated coefficients
-
-# Coefficient priors
-a_mu_prior <- matrix(0, m) # Vector of prior means
-
-# SSVS priors (semiautomatic approach)
-ols <- tcrossprod(y, x) %*% solve(tcrossprod(x)) # OLS estimates
-sigma_ols <- tcrossprod(y - ols %*% x) / (t - nrow(x)) # OLS error covariance matrix
-cov_ols <- kronecker(solve(tcrossprod(x)), sigma_ols)
-se_ols <- matrix(sqrt(diag(cov_ols))) # OLS standard errors
-
-tau0 <- se_ols * 0.1 # Prior if excluded
-tau1 <- se_ols * 10 # Prior if included
-
-# Prior for inclusion parameter
-prob_prior <- matrix(0.5, m)
-
-# Prior for variance-covariance matrix
-u_sigma_df_prior <- 0 # Prior degrees of freedom
-u_sigma_scale_prior <- diag(0, k) # Prior covariance matrix
-u_sigma_df_post <- t + u_sigma_df_prior # Posterior degrees of freedom
-```
-
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
-```{r pressure, echo=FALSE}
-# Initial values
-a <- matrix(0, m)
-a_v_i_prior <- diag(1 / c(tau1)^2, m) # Inverse of the prior covariance matrix
-
-# Data containers for posterior draws
-iter <- 15000 # Number of total Gibs sampler draws
-burnin <- 5000 # Number of burn-in draws
-
-store <- iter - burnin
-draws_a <- matrix(NA, m, store)
-draws_lambda <- matrix(NA, m, store)
-draws_sigma <- matrix(NA, k^2, store)
-```
-
-```{r pressure, echo=FALSE}
-# Reset random number generator for reproducibility
-set.seed(1234567)
-
-# Start Gibbs sampler
-for (draw in 1:iter) {
-  # Draw variance-covariance matrix
-  u <- y - matrix(a, k) %*% x # Obtain residuals
-  # Scale posterior
-  u_sigma_scale_post <- solve(u_sigma_scale_prior + tcrossprod(u))
-  # Draw posterior of inverse sigma
-  u_sigma_i <- matrix(rWishart(1, u_sigma_df_post, u_sigma_scale_post)[,, 1], k)
-  # Obtain sigma
-  u_sigma <- solve(u_sigma_i)
-  
-  a_v_i_prior <- diag(1 / c(tau1)^2, m) # Inverse of the prior covariance matrix
-  # Draw conditional mean parameters
-  a <- post_normal(y, x, u_sigma_i, a_mu_prior, a_v_i_prior)
-  
-  # Draw inclusion parameters and update priors
-  temp <- ssvs(a, tau0, tau1, prob_prior, include = 1:36)
-  a_v_i_prior <- temp$V_i # Update prior
-  
-  # Store draws
-  if (draw > burnin) {
-    draws_a[, draw - burnin] <- a #estimate
-    draws_lambda[, draw - burnin] <- temp$lambda #inclusion probability
-    draws_sigma[, draw - burnin] <- u_sigma #standard deviation
-  }
-}
-```
-
-```{r pressure, echo=FALSE}
-A <- rowMeans(draws_a) # Obtain means for every parameter
-A <- matrix(A, k) # Transform mean vector into matrix
-A <- round(A, 3) # Round values
-dimnames(A) <- list(dimnames(y)[[1]], dimnames(x)[[1]]) # Rename matrix dimensions
-
-t(A) # Print
-```
-
-```{r pressure, echo=FALSE}
-lambda <- rowMeans(draws_lambda) # Obtain means for every row
-lambda <- matrix(lambda, k) # Transform mean vector into a matrix
-lambda <- round(lambda, 2) # Round values
-dimnames(lambda) <- list(dimnames(y)[[1]], dimnames(x)[[1]]) # Rename matrix dimensions
-
-t(lambda) # Print
-
-```
-
-```{r pressure, echo=FALSE}
-draws_a
-k
-dim(draws_a)
-```
-
-
-```{r pressure, echo=FALSE}
-# Load data
-data("e1")
-e1 <- diff(log(e1)) * 100
-
-# Reduce number of oberservations
-e1 <- window(e1, end = c(1978, 4))
-
-# Plot the series
-plot(e1)
-
-# setting up a model
-model <- gen_var(e1, p = 2, deterministic = "const",
-                 iterations = 5000, burnin = 1000)
-
-# adding model priors
-model_with_priors <- add_priors(model,
-                                coef = list(v_i = 0, v_i_det = 0),
-                                sigma = list(df = 1, scale = .0001))
-
-# obtaining posterior draws
-bvar_est <- draw_posterior(model_with_priors)
-#> Estimating model...
-```
-
-
-```{r pressure, echo=FALSE}
-
-library("SSVS")
+library("SSVS") #using 2.0.0
 library("shiny")
 library("shinyalert")
 library("reactable")
 library("shinyjs")
 library("shinyWidgets")
+library("here")
 
+here::i_am("code/02d_SSVS.Rmd")
 
-data<-read.csv("/Users/f005bxy/Desktop/bert_.72_52_graph/SSVS.csv")
+data <- read.csv(here("data", "processed", "SSVS_input.csv"))
 data
-
-pre<- data[ ,2:65]
-pre
-pre<-colnames(data)
-pre[2:65]
-
-
-outcome <- "essay_score"
-results <- ssvs(data = data, x = pre[2:65], y = outcome, continuous = TRUE, inprob = 0.66, runs = 10000, burn = 1000, progress = TRUE)
-
-summary(results, interval = 0.9, ordered = TRUE)
-
-
-
-launch()
-
-plot(results, threshold = 0.5, legend = TRUE, color = TRUE)
-
-results_2 <- ssvs(data = data, x = pre[2:65], y = outcome, continuous = TRUE, inprob = 0.38, runs = 10000, burn = 1000, progress = TRUE)
-summary(results_2, interval = 0.9, ordered = TRUE)
-
-
-converge <-read.csv("/Users/f005bxy/Desktop/ssvs_prior_0.38_converg_cor.csv")
-converge
-converge$Variable <-as.factor(converge$Variable)
-converge$run1 <-as.numeric(converge$run1)
-converge$run2 <-as.numeric(converge$run2)
-
-cor(converge$run1,converge$run2)
 
 ```
 
-```{r pressure, echo=FALSE}
-data
-data$essay_score <- as.numeric(data$essay_score)
-data$X114 <- as.factor(data$X114)
-data$X121 <- as.factor(data$X121)
+```{r, echo=FALSE}
+# Predictors: binary, kept numeric 0/1 for ssvs()
+predictors <- colnames(data)[3:66]
+data[predictors] <- lapply(data[predictors], as.numeric)
+length(predictors)  # 64
+```
 
-model_no_int <- lm(essay_score ~ X114+X121, data = data)
-summary(model_no_int)
-AIC(model_no_int) #229.3091
+```{r, echo=FALSE}
+# Outcome: continuous
+outcome <- "essay_score"
+data[[outcome]] <- as.numeric(data[[outcome]])
+set.seed(1234)
+results <- ssvs(data = data, x = predictors, y = outcome, continuous = TRUE,
+                inprob = 0.66, runs = 50000, burn = 10000, progress = TRUE)
+```
 
-model_int <- lm(essay_score ~ X114*X121, data = data)
-summary(model_int)
-AIC(model_int) #227.7934
+```{r, echo=FALSE}
+summary(results, interval = 0.9, ordered = TRUE)
+```
+```{r, echo=FALSE}
+ssvs_summary <- summary(results, interval = 0.9, ordered = TRUE)
+#Save the results
+dir.create(here("ssvs_results"), showWarnings = FALSE, recursive = TRUE)
+write.csv(ssvs_summary, here("ssvs_results", "SSVS_summary.csv"), row.names = FALSE)
+```
 
-model_exp <- lm(essay_score ~ X114*X121*X42*X132*X41, data= data)
-summary(model_exp)
 
-#We need type 2 sum of squares as it doesn't have significant interaction.
-#It turns out that there is not just one way to calculate ANOVAs. In fact, there are three different types - called, Type 1, 2, and 3 (or Type I, II and III). These types differ in how they calculate variability (specifically the sums of of squares). If your data is relatively balanced, meaning that there are relatively equal numbers of observations in each group, then all three types will give you the same answer. However, if your data are unbalanced, meaning that some groups of data have many more observations than others, then you need to use Type II (2) or Type III (3).
+```{r, echo=FALSE}
+plot(results, threshold = 0.5, legend = TRUE, color = TRUE)
+```
+2. Compare two or three seeds to check stability.
 
-anova_type3 <- read.csv("/Users/f005bxy/Desktop/anova_type3.csv")
-anova_type3 
-anova_type3$essay_score <- as.numeric(anova_type3$essay_score)
-anova_type3$group <- as.factor(anova_type3$group)
-anova_type3$group <-contrast.sum
+```{r, echo=FALSE}
+seeds <- c(1234, 5678, 9101)
 
-# Step 1: Calculate regression object with lm()
-nofrecall <- lm(formula = essay_score ~ group,
-              data = anova_type3)
+mip_list <- lapply(seeds, function(s) {
+  set.seed(s)
+  res <- ssvs(data = data, x = predictors, y = outcome, continuous = TRUE,
+              inprob = 0.66, runs = 50000, burn = 10000, progress = FALSE)
+  colMeans(res$beta != 0)
+})
+```
 
-# Type II ANOVA - Anova(type = 2)
-type2_anova <- car::Anova(nofrecall, type = 2)
-type2_anova
-summary(type2_anova)
+```{r, echo=FALSE}
+mip <- as.data.frame(do.call(cbind, mip_list))
+colnames(mip) <- paste0("seed_", seeds)
+mip$range <- apply(mip, 1, function(r) max(r) - min(r))
+mip$selected_all <- apply(mip[, 1:3] >= 0.5, 1, function(r) all(r) | all(!r))
 
-#Check normality assumption by analyzing the model residuals. QQ plot and Shapiro-Wilk test of normality are used. QQ plot draws the correlation between a given data and the normal distribution.
-# Build the linear model
-model  <- lm(essay_score ~ group, data = anova_type3)
-# Create a QQ plot of residuals
-library(tidyverse)
-library(ggpubr)
-library(rstatix)
+mip[order(-mip$seed_1234), ]
+```
 
-#Homogneity of variance assumption
-#The residuals versus fits plot can be used to check the homogeneity of variances.
-#In the plot below, there is no evident relationships between residuals and fitted values (the mean of each groups), which is good. So, we can assume the homogeneity of variances.
-plot(model, 1)
+```{r, echo=FALSE}
+cor(mip[, 1:3])        # agreement across seeds
+```
 
+```{r, echo=FALSE}
+max(mip$range)         # largest MIP difference
+```
+
+
+```{r,, echo=FALSE}
+mip[!mip$selected_all, ]  # variables whose in/out decision changes
 ```

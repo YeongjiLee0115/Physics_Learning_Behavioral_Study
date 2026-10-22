@@ -11,6 +11,7 @@ Run the notebooks in this order. Each reads its inputs from the working director
 | 01 | `01_Semantic_Centrality.ipynb` | `lecture.csv` | `semantic_centrality.csv` | Methods: semantic centrality |
 | 02 | `02_Recall_Count.ipynb` | `lecture.csv`, `recall_text_52.csv` | `sum_sim_df_bert.csv` | Methods: measuring recall |
 | 02b | `02b_Derived_Data.ipynb` | `semantic_centrality.csv`, `sum_sim_df_bert.csv`, `concept_labels/`, `Physics essay rating results.xlsx` | `*.csv` (see below) | — |
+| 02d | `02d_SSVS.Rmd` | `SSVS_input.csv` | `SSVS_summary.csv` | — |
 | 03 | `03_Semantic_Recall.ipynb` | `cent_recall.csv`, `04_paired_data.csv` | Figure 1 | Results 1 |
 | 04 | `04_Conceptual_Cent.ipynb` | `concept_labels/`, `cent_recall.csv`, `sum_sim_df_bert.csv`, `essay_recall.csv` | Figures 2, 4 | Results 1–2 |
 | 05 | `05_Semantic_Essay.ipynb` | `quiz_pre_post.csv`, `essay_recall.csv` | Figure 3 | Results 2 |
@@ -83,8 +84,8 @@ Do not join files on these column labels or on `sub`/`subject` as if they were p
 - **High vs. low centrality:** units with centrality z > 0 are "high", z ≤ 0 "low". Semantic: 74 high / 63 low. Conceptual: 72 high / 65 low.
 - **Recall threshold:** a lecture unit counts as recalled if any two-sentence window of the essay has SBERT cosine similarity > 0.72 with it.
 - **Inter-rater reliability:** concept labels, Krippendorff's α (nominal) = .521. Essay scores, Krippendorff's α (ordinal) = .627. Both are computed in the code (04 and 02b).
-- **SSVS:** run in the SSVS Shiny web app (R package `SSVS`, Bainter et al., 2020) with default settings: 10,000 total iterations including 1,000 burn-in, fixed start values, prior inclusion probability 0.66. 
+- **SSVS:** run in the SSVS (R package `SSVS`, version 2.0.0, Bainter et al., 2020) with default settings: 50,000 total iterations including 10,000 burn-in, fixed start values (1234), prior inclusion probability 0.66. 
 
 ## Software
 
-Python 3 with `numpy`, `pandas`, `scipy`, `statsmodels`, `matplotlib`, `krippendorff`, `openpyxl`, `sentence-transformers` (01, 02 only). R with `lme4` (06) and `SSVS` (SSVS rerun).
+Python 3 with `numpy`, `pandas`, `scipy`, `statsmodels`, `matplotlib`, `krippendorff`, `openpyxl`, `sentence-transformers` (01, 02 only). R with `lme4` (06) and `SSVS` (02d).
